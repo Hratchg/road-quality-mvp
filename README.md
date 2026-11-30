@@ -4,7 +4,7 @@
 
 **Live demo:** [road-quality-frontend.fly.dev](https://road-quality-frontend.fly.dev/) (no sign-in; LA only)
 
-![Demo: road segments colored by quality, then a route search from Silver Lake to Exposition Park](docs/media/road-quality-demo.gif)
+![Demo: route search from Silver Lake to Exposition Park. The best route (green) detours around rough, pothole-heavy roads that the fastest route (dashed blue) takes, for about one extra minute](docs/media/road-quality-demo.gif)
 
 ## What's interesting
 
