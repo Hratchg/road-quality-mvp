@@ -41,6 +41,10 @@ on:
         description: 'Run seed_data.py against deployed DB after deploy'
         required: false
         default: 'false'
+      deploy_backend:
+        description: 'Run the CI gate and redeploy the backend even if backend/ did not change'
+        required: false
+        default: 'false'
 
 concurrency:
   group: deploy-prod
@@ -52,7 +56,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       db: ${{ steps.filter.outputs.db }}
-      backend: ${{ steps.filter.outputs.backend }}
+      # deploy_backend lets a manual run redeploy main's backend, e.g. after a
+      # deploy was blocked by a CI-infra failure (the next push's diff would
+      # not include backend/ any more).
+      backend: ${{ (steps.filter.outputs.backend == 'true' || github.event.inputs.deploy_backend == 'true') && 'true' || 'false' }}
       frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
@@ -108,6 +115,11 @@ jobs:
           python-version: '3.12'
       - name: Install pgRouting in postgres service container
         run: |
+          # postgis/postgis:16-3.4 is Debian 11 (bullseye). apt.postgresql.org
+          # dropped bullseye-pgdg (404 on its Release file); the same packages,
+          # signed with the same key, now live on apt-archive.postgresql.org.
+          docker exec ${{ job.services.postgres.id }} sh -c \
+            "sed -i 's|apt.postgresql.org|apt-archive.postgresql.org|g' /etc/apt/sources.list.d/*.list"
           docker exec ${{ job.services.postgres.id }} sh -c \
             'apt-get update && apt-get install -y --no-install-recommends postgresql-16-pgrouting'
           docker exec ${{ job.services.postgres.id }} sh -c \
