@@ -55,12 +55,13 @@ jobs:
     name: Detect changed paths
     runs-on: ubuntu-latest
     outputs:
-      db: ${{ steps.filter.outputs.db }}
-      # deploy_backend lets a manual run redeploy main's backend, e.g. after a
-      # deploy was blocked by a CI-infra failure (the next push's diff would
-      # not include backend/ any more).
-      backend: ${{ (steps.filter.outputs.backend == 'true' || github.event.inputs.deploy_backend == 'true') && 'true' || 'false' }}
-      frontend: ${{ steps.filter.outputs.frontend }}
+      # On workflow_dispatch there is no diff, and paths-filter reports EVERY
+      # file as added (db, backend and frontend all 'true'), which would
+      # redeploy the database. Manual runs therefore only deploy what their
+      # inputs ask for: deploy_backend=true -> CI gate + backend deploy.
+      db: ${{ github.event_name == 'workflow_dispatch' && 'false' || steps.filter.outputs.db }}
+      backend: ${{ github.event_name == 'workflow_dispatch' && (github.event.inputs.deploy_backend == 'true' && 'true' || 'false') || steps.filter.outputs.backend }}
+      frontend: ${{ github.event_name == 'workflow_dispatch' && 'false' || steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
       - uses: dorny/paths-filter@v3
@@ -70,10 +71,10 @@ jobs:
           # is the previous commit on main and the diff resolves correctly. On the
           # FIRST push (no prior commit) and on `workflow_dispatch` (no diff context),
           # github.event.before is missing/zero — fall back to 'main' so the action
-          # has a stable target to diff against. Manual workflow_dispatch runs
-          # against current main produce empty change sets (all outputs `false`),
-          # which is the right behaviour for a "seed-only" manual trigger: deploy
-          # jobs skip, only seed-on-demand runs.
+          # has a stable target to diff against. On workflow_dispatch the filter
+          # actually marks every file as changed (seen in run 46348812347); the
+          # job outputs above override it so manual runs only deploy what their
+          # inputs ask for, and a seed-only run deploys nothing.
           base: ${{ github.event.before || 'main' }}
           filters: |
             db:
